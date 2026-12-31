@@ -81,8 +81,8 @@ export function fmtTime(sec: number): string {
 
 function updatePlayIcon(): void {
   const playing = !audio.paused;
-  els.iconPlay.hidden = playing;
-  els.iconPause.hidden = !playing;
+  els.iconPlay.toggleAttribute('hidden', playing);
+  els.iconPause.toggleAttribute('hidden', !playing);
   els.playBtn.setAttribute('aria-label', playing ? 'Pause' : 'Play');
   if ('mediaSession' in navigator) {
     navigator.mediaSession.playbackState = playing ? 'playing' : 'paused';

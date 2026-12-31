@@ -1,5 +1,5 @@
-function el<T extends HTMLElement = HTMLElement>(id: string): T {
-  const e = document.getElementById(id);
+function el<T extends Element = HTMLElement>(id: string): T {
+  const e: Element | null = document.getElementById(id);
   if (!e) throw new Error(`Missing element #${id}`);
   return e as T;
 }
@@ -20,8 +20,9 @@ export const els = {
   npTitle: el('np-title'),
   npSub: el('np-sub'),
   playBtn: el<HTMLButtonElement>('play-btn'),
-  iconPlay: el('icon-play'),
-  iconPause: el('icon-pause'),
+  // SVG elements: no .hidden property, toggle the attribute instead
+  iconPlay: el<SVGSVGElement>('icon-play'),
+  iconPause: el<SVGSVGElement>('icon-pause'),
   prevBtn: el<HTMLButtonElement>('prev-btn'),
   nextBtn: el<HTMLButtonElement>('next-btn'),
   seek: el<HTMLInputElement>('seek'),
