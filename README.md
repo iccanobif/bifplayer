@@ -20,9 +20,7 @@ docker compose -f dev/docker-compose.yml up -d
 | http://localhost:8001 | production build preview, service worker active |
 
 In the app's settings the server URL defaults to `http://localhost:8080/music/`
-when running on localhost. For production builds, the default comes from the
-optional `DEFAULT_SERVER` repository variable (Settings → Secrets and variables
-→ Actions → Variables); without it, type the URL in the settings dialog.
+when running on localhost, and to `https://janus1.iccan.us/music/` otherwise.
 
 Common commands:
 
@@ -48,8 +46,8 @@ https://iccanobif.github.io/bifplayer/ (repo settings → Pages → Source:
    and `include` it inside the HTTPS server block of the music host.
 3. Make the music readable by the nginx worker user.
 4. `nginx -t && systemctl reload nginx`
-5. Check: `curl -i https://music.example.com/music/` → 403;
-   `curl -i "https://music.example.com/music/?k=KEY"` → JSON listing.
+5. Check: `curl -i https://janus1.iccan.us/music/` → 403;
+   `curl -i "https://janus1.iccan.us/music/?k=KEY"` → JSON listing.
 
 ## Layout
 

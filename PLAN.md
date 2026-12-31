@@ -16,10 +16,10 @@ music.
 
 ```
 GitHub repo ──(push, Actions build)──► GitHub Pages: https://iccanobif.github.io/bifplayer/
-                                 │  fetch  https://music.example.com/music/<dir>/?k=KEY   (JSON listing)
-                                 │  <audio src="https://music.example.com/music/<file>?k=KEY">
+                                 │  fetch  https://janus1.iccan.us/music/<dir>/?k=KEY   (JSON listing)
+                                 │  <audio src="https://janus1.iccan.us/music/<file>?k=KEY">
                                  ▼
-               VPS: existing nginx, server music.example.com (existing HTTPS setup)
+               VPS: existing nginx, server janus1.iccan.us (existing HTTPS setup)
                     location /music/ → music folder   (folders = artists/albums, files = tracks)
 ```
 
@@ -57,7 +57,7 @@ Lives in `deploy/` (the source of truth; also used by the local dev setup):
   `map $http_origin $bifplayer_cors_origin` (allowed origins: the Pages origin,
   plus `http://localhost:8000` / `:8001` for development). The real file holds the key
   and is never committed.
-- `deploy/music-location.conf` (included in the music.example.com server block):
+- `deploy/music-location.conf` (included in the janus1.iccan.us server block):
   `location /music/` with `alias` to the music folder, CORS headers, 403
   without a valid key, `autoindex_format json`, correct audio MIME types.
 
@@ -71,7 +71,7 @@ Notes:
 - The app only does simple GETs (no custom headers), so no CORS preflight is
   expected; the OPTIONS line is just a safety net.
 
-`GET https://music.example.com/music/Artist/Album/?k=KEY` returns e.g.:
+`GET https://janus1.iccan.us/music/Artist/Album/?k=KEY` returns e.g.:
 
 ```json
 [
@@ -108,10 +108,8 @@ dev/                  docker compose + nginx config for local development
 .github/workflows/    build + deploy to Pages
 ```
 
-- **Settings**: server URL + key, saved in `localStorage`. The default URL is
-  `localhost:8080` in dev; in production it comes from the optional
-  `DEFAULT_SERVER` repository variable at build time (the real host name is
-  kept out of the repo).
+- **Settings**: server URL (default `https://janus1.iccan.us/music/`, or
+  `http://localhost:8080/music/` in dev) + key, saved in `localStorage`.
 - **Folder browser**: directories first, then audio files
   (`.mp3 .ogg .oga .opus .m4a .aac .flac .wav`, case-insensitive), sorted
   naturally by name (so `01 - …` prefixes give
@@ -170,7 +168,7 @@ No metadata indexer: filenames and folder structure are trusted as-is.
   the `/bifplayer/` path. The CORS origin is just `https://iccanobif.github.io`
   (origins have no path).
 - **VPS**: nginx: the map file in `conf.d/`, the location snippet included in the
-  music.example.com server block, read access for the worker user via ACLs,
+  janus1.iccan.us server block, read access for the worker user via ACLs,
   then `nginx -t && systemctl reload nginx`. The server-specific setup script
   (`deploy/*.local.sh`) and the real map file are git-ignored.
 - **Local development**: all in Docker (`dev/docker-compose.yml`), no Node on
