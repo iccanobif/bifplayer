@@ -33,7 +33,10 @@
       <div class="folder-info">
         <h1 id="folder-title"></h1>
         <p id="folder-meta" class="muted"></p>
-        <button id="play-all" class="primary-btn" hidden>▶ Play all</button>
+        <div class="folder-actions">
+          <button id="play-all" class="primary-btn" hidden>▶ Play all</button>
+          <button id="shuffle" class="secondary-btn" aria-pressed="false" hidden>🔀 Shuffle</button>
+        </div>
       </div>
     </section>
     <p id="status" class="status" hidden></p>
@@ -41,6 +44,7 @@
   </main>
 
   <footer id="player" class="player" hidden>
+    <div id="shuffle-info" class="shuffle-info" hidden></div>
     <div class="player-row">
       <img id="np-cover" class="np-cover" alt="">
       <div class="np-text">

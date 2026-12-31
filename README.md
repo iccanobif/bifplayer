@@ -34,14 +34,16 @@ docker compose -f dev/docker-compose.yml down
 ### Mobile layout tests
 
 Playwright in Docker, emulating an iPhone 15 and iPhone SE (WebKit) and a
-Pixel 7 (Chromium), against the running dev stack and your local music:
+Pixel 7 (Chromium), plus Firefox at phone size, against the running dev server
+and a fixed test library (`e2e/fixtures/music`, independent of `MUSIC_DIR`;
+regenerate it with `bash tools/make_fixtures.sh`, needs ffmpeg):
 
 ```sh
 docker compose -f dev/docker-compose.yml run --rm e2e
 ```
 
-Screenshots of every checked state end up in `test-results/shots/`. Tests are
-in `e2e/`.
+Screenshots of checked states end up in `test-results/shots/`. Tests are in
+`e2e/`.
 
 ## Deploy
 

@@ -15,9 +15,31 @@ export function onTrackChange(fn: (t: Track | null) => void): void {
   listeners.push(fn);
 }
 
-export function playQueue(tracks: Track[], index: number): void {
+/** Folder being shuffled (null = shuffle off; [] = the whole library). */
+let shuffleRoot: string[] | null = null;
+const queueListeners: Array<() => void> = [];
+
+export const getShuffleRoot = (): string[] | null => shuffleRoot;
+
+/** Called whenever the queue is replaced (e.g. shuffle turned on/off). */
+export function onQueueChange(fn: () => void): void {
+  queueListeners.push(fn);
+}
+
+/** Replace the queue and start playing `index`. Pass `shuffle` for a shuffled queue. */
+export function playQueue(tracks: Track[], index: number, shuffle: string[] | null = null): void {
   queue = tracks.slice();
+  shuffleRoot = shuffle;
+  for (const fn of queueListeners) fn();
   playIndex(index);
+}
+
+/** Replace the queue without interrupting the current track (it must be in `tracks`). */
+export function replaceQueue(tracks: Track[], index: number): void {
+  queue = tracks.slice();
+  qIndex = index;
+  shuffleRoot = null;
+  for (const fn of queueListeners) fn();
 }
 
 function playIndex(i: number): void {

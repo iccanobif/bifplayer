@@ -89,6 +89,9 @@ function renderCrumbs(path: string[]): void {
   els.crumbs.scrollLeft = els.crumbs.scrollWidth;
 }
 
+/** The folder currently shown (from the URL hash). */
+export const currentFolder = (): string[] => pathFromHash();
+
 /** Header for the not-yet-configured state. */
 export const renderEmpty = (): void => renderCrumbs([]);
 
@@ -134,7 +137,7 @@ export async function loadFolder(path: string[]): Promise<void> {
   view = { path, tracks: tracks.map((name) => ({ path, name, cover })) };
   const folderCover = cover ? urlFor(path, cover) : null;
 
-  const showHead = path.length > 0 || tracks.length > 0;
+  const showHead = path.length > 0 || tracks.length > 0 || dirs.length > 0;
   els.folderHead.hidden = !showHead;
   if (showHead) {
     els.folderTitle.textContent = path.at(-1) ?? 'Music';
@@ -146,6 +149,8 @@ export async function loadFolder(path: string[]): Promise<void> {
     if (other) bits.push(plural(other, 'other file') + ' hidden');
     els.folderMeta.textContent = bits.join(' · ');
     els.playAll.hidden = tracks.length === 0;
+    // Shuffle covers subfolders too, so it's useful even without direct tracks.
+    els.shuffle.hidden = tracks.length === 0 && dirs.length === 0;
   }
 
   const frag = document.createDocumentFragment();

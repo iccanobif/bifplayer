@@ -1,32 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
+import { fakePlayback, useTestLibrary } from './helpers';
 
-// Player controls. Real audio support differs between the test browsers
-// (codecs, no audio device in the container), so playback is faked at the
-// HTMLMediaElement level: play()/pause()/paused behave like a real player and
-// fire the same events, which is all the UI listens to.
+// Player controls, with faked playback (see helpers.ts).
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('bifplayer.settings', JSON.stringify({
-      base: 'http://localhost:8080/music/',
-      key: 'devkey',
-    }));
-    const playing = new WeakSet<HTMLMediaElement>();
-    Object.defineProperty(HTMLMediaElement.prototype, 'paused', {
-      configurable: true,
-      get(this: HTMLMediaElement) { return !playing.has(this); },
-    });
-    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
-      if (!playing.has(this)) {
-        playing.add(this);
-        this.dispatchEvent(new Event('play'));
-      }
-      return Promise.resolve();
-    };
-    HTMLMediaElement.prototype.pause = function (this: HTMLMediaElement) {
-      if (playing.delete(this)) this.dispatchEvent(new Event('pause'));
-    };
-  });
+  await useTestLibrary(page);
+  await fakePlayback(page);
 });
 
 async function expectButtonShows(page: Page, state: 'play' | 'pause'): Promise<void> {
@@ -43,7 +22,7 @@ async function expectButtonShows(page: Page, state: 'play' | 'pause'): Promise<v
 }
 
 test('play button turns into pause while playing, and back', async ({ page }) => {
-  await page.goto('/#/Positive%20Suicide/2008%20-%20Positive%20Suicide');
+  await page.goto('/#/Test%20Artist/2001%20-%20First%20Album');
   await page.locator('#list li[data-key]').first().click();
   await expectButtonShows(page, 'pause');
 
@@ -57,7 +36,7 @@ test('play button turns into pause while playing, and back', async ({ page }) =>
 });
 
 test('pausing from outside the app (lock screen, headphones) updates the button', async ({ page }) => {
-  await page.goto('/#/Positive%20Suicide/2008%20-%20Positive%20Suicide');
+  await page.goto('/#/Test%20Artist/2001%20-%20First%20Album');
   await page.locator('#list li[data-key]').first().click();
   await expectButtonShows(page, 'pause');
   await page.locator('#audio').evaluate((a: HTMLAudioElement) => a.pause());
@@ -65,7 +44,7 @@ test('pausing from outside the app (lock screen, headphones) updates the button'
 });
 
 test('next / previous move through the folder and keep playing', async ({ page }) => {
-  await page.goto('/#/Positive%20Suicide/2008%20-%20Positive%20Suicide');
+  await page.goto('/#/Test%20Artist/2001%20-%20First%20Album');
   await page.locator('#list li[data-key]').first().click();
   await expect(page.locator('#np-title')).toHaveText('Intro');
   await page.locator('#next-btn').click();

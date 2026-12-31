@@ -1,8 +1,8 @@
 // Library-wide search. There is no server-side index: crawl all folders via the
 // JSON listings once, keep the result in localStorage, and filter it locally.
 
-import { classify, fetchListing } from './api';
-import { CRAWL_CONCURRENCY, INDEX_KEY, MAX_RESULTS } from './config';
+import { INDEX_KEY, MAX_RESULTS } from './config';
+import { crawl } from './library';
 import { cancelFolderLoad, dirLi, loadFolder, markPlaying, pathFromHash, trackLi } from './browse';
 import { els, setStatus } from './dom';
 import { playQueue } from './player';
@@ -32,40 +32,7 @@ export function loadIndex(): void {
 }
 
 async function buildIndex(onProgress: (folders: number, tracks: number) => void): Promise<SearchIndex> {
-  const dirs: string[][] = [];
-  const tracks: Track[] = [];
-  const pending: string[][] = [[]];
-  let active = 0;
-  let failed = 0;
-  let done = 0;
-
-  await new Promise<void>((resolve) => {
-    const pump = () => {
-      if (!pending.length && !active) { resolve(); return; }
-      while (active < CRAWL_CONCURRENCY && pending.length) {
-        const path = pending.shift()!;
-        active++;
-        fetchListing(path)
-          .then((entries) => {
-            const c = classify(entries);
-            for (const name of c.dirs) {
-              const p = [...path, name];
-              dirs.push(p);
-              pending.push(p);
-            }
-            for (const name of c.tracks) tracks.push({ path, name, cover: c.cover });
-          }, () => { failed++; })
-          .finally(() => {
-            active--;
-            done++;
-            onProgress(done, tracks.length);
-            pump();
-          });
-      }
-    };
-    pump();
-  });
-
+  const { dirs, tracks, failed } = await crawl([], onProgress);
   const idx: SearchIndex = { base: requireSettings().base, builtAt: Date.now(), dirs, tracks, failed };
   try {
     localStorage.setItem(INDEX_KEY, JSON.stringify(idx));
@@ -74,6 +41,9 @@ async function buildIndex(onProgress: (folders: number, tracks: number) => void)
   }
   return idx;
 }
+
+/** The cached library index, if one has been built (used by shuffle). */
+export const getIndex = (): SearchIndex | null => index;
 
 function ensureIndex(): Promise<SearchIndex> {
   if (index) return Promise.resolve(index);

@@ -111,7 +111,8 @@ dev/                  docker compose + nginx config for local development
 - **Settings**: server URL (default `https://janus1.iccan.us/music/`, or
   `http://localhost:8080/music/` in dev) + key, saved in `localStorage`.
 - **Folder browser**: directories first, then audio files
-  (`.mp3 .ogg .oga .opus .m4a .aac .flac .wav`, case-insensitive), sorted
+  (`.mp3 .ogg .oga .opus .m4a .aac .flac .wav .webm .mp4`, case-insensitive;
+  for `.webm`/`.mp4` with a video track only the audio plays), sorted
   naturally by name (so `01 - …` prefixes give
   track order). Other files are hidden (count shown). Breadcrumb navigation;
   the current folder lives in the URL hash, so the back button works.
@@ -126,8 +127,13 @@ dev/                  docker compose + nginx config for local development
   `test`) on emulated iPhone 15 / iPhone SE (WebKit) and Pixel 7 (Chromium):
   the player stays fully on screen, no horizontal overflow, the document
   never scrolls, across folders, search, scrolling, viewport resizes and
-  search focus. Screenshots in `test-results/shots/`. Emulation doesn't model
-  real browser toolbars, so a final check on the phone is still needed.
+  search focus; player controls, shuffle, and real decoding of webm/mp4 with
+  video. The tests use a fixed test library (`e2e/fixtures/music`, tiny
+  generated tones, regenerated with `tools/make_fixtures.sh`) served by a
+  test-only nginx container with the production snippet, so they don't
+  depend on what's in `MUSIC_DIR`. Screenshots in `test-results/shots/`.
+  Emulation doesn't model real browser toolbars, so a final check on the
+  phone is still needed.
 - **Media Session API**: lock-screen / headphone controls. Metadata derived from
   the path: title = filename without extension and track number, album = parent
   folder, artist = grandparent folder.
@@ -141,6 +147,16 @@ dev/                  docker compose + nginx config for local development
   appear in the track's path (folders + filename), case- and
   accent-insensitive. Tapping a track plays the result list as the queue;
   tapping a folder opens it.
+- **Shuffle mode**: a "🔀 Shuffle" toggle in every folder header (filled =
+  on). Turning it on queues every track in the visible folder *and all its
+  subfolders* (the whole library at the top level) in random order
+  (Fisher–Yates) and starts playing; the player bar then shows
+  "Shuffling through Music / <path>". Turning it off keeps the current song
+  playing and continues through its album in order. Playing anything else
+  (a track, "Play all") also turns it off. One global mode: the button shows
+  "on" in every folder; to shuffle another folder, toggle off and on there.
+  Tracks come from the search index when it exists (instant), otherwise by
+  crawling just that subtree (`src/library.ts`, shared with search).
 - **Unplayable files** (format not supported by the browser): toast, then skip
   to the next track.
 

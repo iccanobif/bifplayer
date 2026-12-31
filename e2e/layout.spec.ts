@@ -1,15 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
+import { useTestLibrary } from './helpers';
 
 // Mobile layout checks: the player bar must stay fully on screen and the page
 // must never be wider than the viewport, in every view and scroll position.
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('bifplayer.settings', JSON.stringify({
-      base: 'http://localhost:8080/music/',
-      key: 'devkey',
-    }));
-  });
+  await useTestLibrary(page);
 });
 
 async function checkLayout(page: Page, shot: string): Promise<void> {
@@ -56,7 +52,7 @@ async function scrollToBottom(page: Page): Promise<void> {
 }
 
 test('album folder: player stays on screen', async ({ page }) => {
-  await page.goto('/#/Positive%20Suicide/2008%20-%20Positive%20Suicide');
+  await page.goto('/#/Test%20Artist/2001%20-%20First%20Album');
   await page.locator('#list li[data-key]').first().click();
   await checkLayout(page, 'album-top');
   await scrollToBottom(page);
@@ -72,7 +68,7 @@ test('root folder with long names: player stays on screen', async ({ page }) => 
 });
 
 test('search results: player stays on screen', async ({ page }) => {
-  await page.goto('/#/Positive%20Suicide/2008%20-%20Positive%20Suicide');
+  await page.goto('/#/Test%20Artist/2001%20-%20First%20Album');
   await page.locator('#list li[data-key]').first().click();
   await page.locator('#search').fill('intermission');
   await expect(page.locator('#list li[data-key]').first()).toBeVisible({ timeout: 15000 });
@@ -83,16 +79,16 @@ test('search results: player stays on screen', async ({ page }) => {
 });
 
 test('navigating folders while playing: player stays on screen', async ({ page }) => {
-  await page.goto('/#/Positive%20Suicide/2008%20-%20Positive%20Suicide');
+  await page.goto('/#/Test%20Artist/2001%20-%20First%20Album');
   await page.locator('#list li[data-key]').first().click();
   await scrollToBottom(page);
-  await page.locator('#crumbs a').nth(1).click(); // up to "Positive Suicide"
-  await expect(page.locator('#folder-title')).toHaveText('Positive Suicide');
+  await page.locator('#crumbs a').nth(1).click(); // up to "Test Artist"
+  await expect(page.locator('#folder-title')).toHaveText('Test Artist');
   await checkLayout(page, 'parent-folder');
 });
 
 test('viewport height changes (browser bars, keyboard): player stays on screen', async ({ page }) => {
-  await page.goto('/#/Positive%20Suicide/2008%20-%20Positive%20Suicide');
+  await page.goto('/#/Test%20Artist/2001%20-%20First%20Album');
   await page.locator('#list li[data-key]').first().click();
   const vp = page.viewportSize()!;
   // address bar collapsing / expanding, on-screen keyboard opening
@@ -114,7 +110,7 @@ test('focusing search with the list scrolled: player stays on screen', async ({ 
 });
 
 test('the last list item can be scrolled fully into view above the player', async ({ page }) => {
-  await page.goto('/#/Positive%20Suicide/2008%20-%20Positive%20Suicide');
+  await page.goto('/#/Test%20Artist/2001%20-%20First%20Album');
   await page.locator('#list li[data-key]').first().click();
   await scrollToBottom(page);
   await page.waitForTimeout(300);

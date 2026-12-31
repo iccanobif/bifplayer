@@ -2,12 +2,14 @@ import './style.css';
 import { initBrowse, loadFolder, pathFromHash, renderEmpty } from './browse';
 import { initPlayer } from './player';
 import { initSearch, loadIndex, resetSearchBox } from './search';
+import { initShuffle } from './shuffle';
 import { getSettings } from './settings';
 import { initSettingsDialog, openSettings } from './settingsDialog';
 
 initPlayer();
 initBrowse();
 initSearch();
+initShuffle();
 initSettingsDialog(() => {
   loadIndex();
   resetSearchBox();
