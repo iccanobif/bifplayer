@@ -31,6 +31,18 @@ docker compose -f dev/docker-compose.yml logs -f app
 docker compose -f dev/docker-compose.yml down
 ```
 
+### Mobile layout tests
+
+Playwright in Docker, emulating an iPhone 15 and iPhone SE (WebKit) and a
+Pixel 7 (Chromium), against the running dev stack and your local music:
+
+```sh
+docker compose -f dev/docker-compose.yml run --rm e2e
+```
+
+Screenshots of every checked state end up in `test-results/shots/`. Tests are
+in `e2e/`.
+
 ## Deploy
 
 Push to `main`: GitHub Actions type-checks, builds and deploys `dist/` to

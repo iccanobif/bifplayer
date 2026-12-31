@@ -118,6 +118,16 @@ dev/                  docker compose + nginx config for local development
 - **Playback**: tapping a track plays it and queues the rest of the folder;
   "play folder" button.
 - **Player bar**: play/pause, prev/next, seek bar.
+- **Layout**: app shell where the document never scrolls: `body` is `100dvh`
+  tall, a column of header / scrolling `<main>` / player. Only the list
+  scrolls, so the player can't be pushed off screen by mobile browser bars or
+  the on-screen keyboard (a `position: fixed` player did that on a real phone).
+- **Testing**: Playwright e2e tests in Docker (`e2e` compose service, profile
+  `test`) on emulated iPhone 15 / iPhone SE (WebKit) and Pixel 7 (Chromium):
+  the player stays fully on screen, no horizontal overflow, the document
+  never scrolls, across folders, search, scrolling, viewport resizes and
+  search focus. Screenshots in `test-results/shots/`. Emulation doesn't model
+  real browser toolbars, so a final check on the phone is still needed.
 - **Media Session API**: lock-screen / headphone controls. Metadata derived from
   the path: title = filename without extension and track number, album = parent
   folder, artist = grandparent folder.

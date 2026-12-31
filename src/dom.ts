@@ -6,6 +6,7 @@ function el<T extends HTMLElement = HTMLElement>(id: string): T {
 
 export const els = {
   audio: el<HTMLAudioElement>('audio'),
+  main: el('main'),
   crumbs: el('crumbs'),
   list: el<HTMLUListElement>('list'),
   status: el('status'),

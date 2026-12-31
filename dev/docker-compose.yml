@@ -6,6 +6,10 @@
 #   http://localhost:8080/music/ music, key "devkey" (same nginx snippet as production)
 #   http://localhost:8001        production build preview (service worker active);
 #                                build first: docker compose -f dev/docker-compose.yml exec app npm run build
+#
+# Mobile layout tests (Playwright, iPhone/WebKit + Pixel/Chromium emulation):
+#   docker compose -f dev/docker-compose.yml run --rm e2e
+# Screenshots end up in test-results/shots/.
 
 name: bifplayer
 
@@ -33,6 +37,18 @@ services:
       - ${MUSIC_DIR:?set MUSIC_DIR in dev/.env}:/srv/music:ro
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - ../deploy/music-location.conf:/etc/nginx/snippets/music-location.conf:ro
+
+  e2e:
+    image: mcr.microsoft.com/playwright:v1.66.1-noble   # keep in sync with @playwright/test
+    profiles: [test]
+    working_dir: /app
+    command: npx playwright test
+    network_mode: service:nginx
+    depends_on: [nginx, app]
+    ipc: host
+    volumes:
+      - ../:/app
+      - node_modules:/app/node_modules
 
 volumes:
   node_modules:

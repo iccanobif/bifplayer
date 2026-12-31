@@ -154,7 +154,7 @@ export async function loadFolder(path: string[]): Promise<void> {
   els.list.append(frag);
   setStatus(dirs.length || tracks.length ? '' : 'This folder is empty.');
   markPlaying();
-  window.scrollTo(0, 0);
+  els.main.scrollTop = 0;
 }
 
 export function initBrowse(): void {

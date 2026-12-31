@@ -147,7 +147,7 @@ async function runSearch(): Promise<void> {
   setStatus(!dirHits.length && !trackHits.length ? 'No matches.'
     : truncated ? `Showing the first ${MAX_RESULTS} of each; refine the search.` : '');
   markPlaying();
-  window.scrollTo(0, 0);
+  els.main.scrollTop = 0;
 }
 
 /** Empty the search box without re-rendering (the caller renders a folder). */
