@@ -47,9 +47,9 @@ async function checkLayout(page: Page, shot: string): Promise<void> {
 async function scrollToBottom(page: Page): Promise<void> {
   const main = page.locator('#main');
   await main.evaluate((m) => { m.scrollTop = m.scrollHeight; });
-  // Also scroll with real input events where supported (Chromium; Playwright's
+  // Also scroll with real input events where supported (Chromium, Firefox; Playwright's
   // mobile WebKit has no wheel/touch-scroll support).
-  if (test.info().project.name === 'pixel') {
+  if (['pixel', 'firefox'].includes(test.info().project.name)) {
     await main.hover();
     await page.mouse.wheel(0, 5000);
   }
