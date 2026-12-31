@@ -1,2 +1,5 @@
+node_modules/
+dist/
 dev/.env
 deploy/music-map.conf
+deploy/*.local.*

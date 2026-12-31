@@ -1,38 +1,63 @@
 # bifplayer
 
-Personal web music player (PWA). The app is static (GitHub Pages); the music is
-served by nginx on my VPS, protected by a secret key. See [PLAN.md](PLAN.md).
+Personal web music player (PWA, TypeScript + Vite). The app is static (GitHub
+Pages); the music is served by nginx on my VPS, protected by a secret key. See
+[PLAN.md](PLAN.md).
 
-## Local testing
+## Local development
 
-Requires Docker.
+Everything runs in Docker; no Node needed on the host.
 
 ```sh
 cp dev/.env.example dev/.env     # set MUSIC_DIR to a local music folder
 docker compose -f dev/docker-compose.yml up -d
 ```
 
-Open http://localhost:8000. In the settings dialog the server URL defaults to
-`http://localhost:8080/music/`; the key is `devkey`.
+| URL | What |
+| --- | --- |
+| http://localhost:8000 | app, Vite dev server (reloads on save) |
+| http://localhost:8080/music/ | music, key `devkey` (same nginx snippet as production) |
+| http://localhost:8001 | production build preview, service worker active |
 
-Stop with `docker compose -f dev/docker-compose.yml down`.
+In the app's settings the server URL defaults to `http://localhost:8080/music/`
+when running on localhost. For production builds, the default comes from the
+optional `DEFAULT_SERVER` repository variable (Settings → Secrets and variables
+→ Actions → Variables); without it, type the URL in the settings dialog.
+
+Common commands:
+
+```sh
+docker compose -f dev/docker-compose.yml exec app npm run typecheck
+docker compose -f dev/docker-compose.yml exec app npm run build   # then open :8001
+docker compose -f dev/docker-compose.yml logs -f app
+docker compose -f dev/docker-compose.yml down
+```
+
+## Deploy
+
+Push to `main`: GitHub Actions type-checks, builds and deploys `dist/` to
+https://iccanobif.github.io/bifplayer/ (repo settings → Pages → Source:
+"GitHub Actions").
 
 ## Production setup (VPS)
 
 1. Copy `deploy/music-map.conf.example` into nginx's `http {}` context (e.g.
-   `/etc/nginx/conf.d/bifplayer-map.conf`), set a real key and the GitHub Pages
-   origin.
+   `/etc/nginx/conf.d/bifplayer-map.conf`) and set a real key.
 2. Copy `deploy/music-location.conf` (e.g. to
    `/etc/nginx/snippets/bifplayer-music-location.conf`), fix the `alias` path,
-   and `include` it inside the `music.example.com` server block.
-3. `nginx -t && systemctl reload nginx`
-4. Check: `curl -i https://music.example.com/music/` → 403;
+   and `include` it inside the HTTPS server block of the music host.
+3. Make the music readable by the nginx worker user.
+4. `nginx -t && systemctl reload nginx`
+5. Check: `curl -i https://music.example.com/music/` → 403;
    `curl -i "https://music.example.com/music/?k=KEY"` → JSON listing.
 
-## Front end deploy
+## Layout
 
-GitHub Pages serving the `main` branch root. Push = deploy.
-
-## Icons
-
-`python tools/make_icons.py` regenerates the PNGs in `icons/`.
+```
+index.html            Vite entry
+src/                  TypeScript sources + style.css
+public/               copied as-is: manifest, service worker, icons
+deploy/               nginx snippets for the VPS
+dev/                  docker compose + nginx config for local development
+tools/make_icons.py   regenerates public/icons/*.png
+```

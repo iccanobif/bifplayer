@@ -9,11 +9,10 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="bifplayer">
   <title>bifplayer</title>
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="style.css">
-  <script src="app.js" defer></script>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <script type="module" src="/src/main.ts"></script>
 </head>
 <body>
   <header class="topbar">
@@ -70,7 +69,8 @@
     <form id="settings-form" method="dialog">
       <h2>Settings</h2>
       <label>Music server URL
-        <input id="set-base" type="url" required autocomplete="off" spellcheck="false">
+        <input id="set-base" type="url" required autocomplete="off" spellcheck="false"
+               placeholder="https://example.com/music/">
       </label>
       <label>Key
         <input id="set-key" type="password" required autocomplete="off" spellcheck="false">

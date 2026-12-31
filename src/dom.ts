@@ -1,0 +1,54 @@
+function el<T extends HTMLElement = HTMLElement>(id: string): T {
+  const e = document.getElementById(id);
+  if (!e) throw new Error(`Missing element #${id}`);
+  return e as T;
+}
+
+export const els = {
+  audio: el<HTMLAudioElement>('audio'),
+  crumbs: el('crumbs'),
+  list: el<HTMLUListElement>('list'),
+  status: el('status'),
+  folderHead: el('folder-head'),
+  folderCover: el<HTMLImageElement>('folder-cover'),
+  folderTitle: el('folder-title'),
+  folderMeta: el('folder-meta'),
+  playAll: el<HTMLButtonElement>('play-all'),
+  player: el('player'),
+  npCover: el<HTMLImageElement>('np-cover'),
+  npTitle: el('np-title'),
+  npSub: el('np-sub'),
+  playBtn: el<HTMLButtonElement>('play-btn'),
+  iconPlay: el('icon-play'),
+  iconPause: el('icon-pause'),
+  prevBtn: el<HTMLButtonElement>('prev-btn'),
+  nextBtn: el<HTMLButtonElement>('next-btn'),
+  seek: el<HTMLInputElement>('seek'),
+  tCur: el('t-cur'),
+  tDur: el('t-dur'),
+  settings: el<HTMLDialogElement>('settings'),
+  settingsForm: el<HTMLFormElement>('settings-form'),
+  setBase: el<HTMLInputElement>('set-base'),
+  setKey: el<HTMLInputElement>('set-key'),
+  settingsError: el('settings-error'),
+  settingsCancel: el<HTMLButtonElement>('settings-cancel'),
+  settingsBtn: el<HTMLButtonElement>('settings-btn'),
+  search: el<HTMLInputElement>('search'),
+  searchClear: el<HTMLButtonElement>('search-clear'),
+  toast: el('toast'),
+};
+
+let toastTimer: number | undefined;
+
+export function toast(msg: string): void {
+  els.toast.textContent = msg;
+  els.toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => { els.toast.hidden = true; }, 3500);
+}
+
+export function setStatus(msg: string, isError = false): void {
+  els.status.textContent = msg;
+  els.status.hidden = !msg;
+  els.status.classList.toggle('error', isError);
+}

@@ -12,6 +12,7 @@ map $arg_k $bifplayer_key_ok {
 # Origins allowed to read listings (the app's own origin; no path).
 map $http_origin $bifplayer_cors_origin {
     default                            "";
-    "https://GITHUB-USER.github.io"    $http_origin;
-    "http://localhost:8000"            $http_origin;   # local development
+    "https://iccanobif.github.io"      $http_origin;
+    "http://localhost:8000"            $http_origin;   # local dev server
+    "http://localhost:8001"            $http_origin;   # local production preview
 }

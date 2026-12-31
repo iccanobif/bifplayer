@@ -1,7 +1,7 @@
 """Generate the app icons (stdlib only, no Pillow needed).
 
 Usage: python tools/make_icons.py
-Writes PNGs into icons/. The design matches icons/icon.svg: a record-like disc.
+Writes PNGs into public/icons/. The design matches public/icons/icon.svg: a record-like disc.
 """
 import math
 import struct
@@ -42,7 +42,7 @@ def png(size):
 
 
 def main():
-    out = Path(__file__).resolve().parent.parent / "icons"
+    out = Path(__file__).resolve().parent.parent / "public" / "icons"
     out.mkdir(exist_ok=True)
     # The disc stays inside the maskable safe zone (radius 0.4), so one design fits all.
     for name, size in [("icon-192.png", 192), ("icon-512.png", 512),

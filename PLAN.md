@@ -7,19 +7,20 @@ music.
 ## Goals
 
 - Play my own music files (mp3, ogg, …) from a phone browser.
-- Static front end: no backend code, deploy = `git push` to GitHub Pages.
+- Static front end: no backend code; `git push` → GitHub Actions builds and
+  deploys to GitHub Pages.
 - Music served by the existing nginx on the VPS, accessible only to me.
 - Start **very minimal**; refine later.
 
 ## Architecture
 
 ```
-GitHub repo ──(git push)──► GitHub Pages: https://<github-user>.github.io/bifplayer/
+GitHub repo ──(push, Actions build)──► GitHub Pages: https://iccanobif.github.io/bifplayer/
                                  │  fetch  https://music.example.com/music/<dir>/?k=KEY   (JSON listing)
                                  │  <audio src="https://music.example.com/music/<file>?k=KEY">
                                  ▼
                VPS: existing nginx, server music.example.com (existing HTTPS setup)
-                    location /music/ → /srv/music   (folders = artists/albums, files = tracks)
+                    location /music/ → music folder   (folders = artists/albums, files = tracks)
 ```
 
 No extra containers: nginx serves the files and directory listings directly.
@@ -54,7 +55,7 @@ Lives in `deploy/` (the source of truth; also used by the local dev setup):
 - `deploy/music-map.conf.example` (http context): `map $arg_k
   $bifplayer_key_ok` (valid keys; two lines = rotation without downtime) and
   `map $http_origin $bifplayer_cors_origin` (allowed origins: the Pages origin,
-  plus `http://localhost:8000` for development). The real file holds the key
+  plus `http://localhost:8000` / `:8001` for development). The real file holds the key
   and is never committed.
 - `deploy/music-location.conf` (included in the music.example.com server block):
   `location /music/` with `alias` to the music folder, CORS headers, 403
@@ -82,24 +83,35 @@ Notes:
 
 ## Front end (MVP)
 
-Vanilla HTML/JS/CSS, no build step, installable as a **PWA from day one**.
-
-Files (repo root = Pages root):
+TypeScript (strict) + Vite, no framework, installable as a **PWA from day
+one**.
 
 ```
-index.html            markup + links to the rest
-app.js                player logic
-style.css
-manifest.webmanifest  name, icons, display: standalone, scope/start_url ./
-sw.js                 service worker: caches the app shell only
-icons/                192px, 512px, maskable, apple-touch-icon (180px), svg
+index.html            Vite entry
+src/
+  main.ts             boot, hash routing, wiring
+  config.ts           constants (extensions, default server URL, limits)
+  types.ts            Settings, Entry (nginx listing), Listing, Track
+  settings.ts         settings in localStorage
+  settingsDialog.ts   settings dialog (validates by fetching the root listing)
+  api.ts              URLs with key, listings, file name parsing
+  dom.ts              typed element lookup, toast, status line
+  browse.ts           folder view, breadcrumbs, list items
+  player.ts           queue, <audio>, player bar, Media Session
+  search.ts           library crawl/index + search
+  style.css
+public/               copied as-is into dist/
+  manifest.webmanifest, sw.js, icons/
 tools/make_icons.py   regenerates the PNG icons (stdlib only)
 deploy/               nginx snippets for the VPS (location + map example)
-dev/                  docker compose + nginx config for local testing
+dev/                  docker compose + nginx config for local development
+.github/workflows/    build + deploy to Pages
 ```
 
-- **Settings**: server URL (default `https://music.example.com/music/`) + key, saved
-  in `localStorage`.
+- **Settings**: server URL + key, saved in `localStorage`. The default URL is
+  `localhost:8080` in dev; in production it comes from the optional
+  `DEFAULT_SERVER` repository variable at build time (the real host name is
+  kept out of the repo).
 - **Folder browser**: directories first, then audio files
   (`.mp3 .ogg .oga .opus .m4a .aac .flac .wav`, case-insensitive), sorted
   naturally by name (so `01 - …` prefixes give
@@ -133,10 +145,12 @@ No metadata indexer: filenames and folder structure are trusted as-is.
 - **iOS extras** in `index.html`: `apple-touch-icon`,
   `apple-mobile-web-app-capable`, `apple-mobile-web-app-status-bar-style`
   (iOS ignores some manifest fields).
-- **Service worker**: precaches the app shell (`index.html`, `app.js`,
-  `style.css`, icons) and serves it **network-first**: always fresh when
-  online, cached copy when offline. No manual cache-busting needed; the cache
-  name only changes if the shell file list changes.
+- **Service worker** (`public/sw.js`, handwritten): on install it precaches
+  `index.html`, the manifest, icons, and the hashed JS/CSS bundles it finds
+  referenced in `index.html`; then serves same-origin requests
+  **network-first**: always fresh when online, cached copy when offline.
+  Registered only in production builds (Vite's dev server serves unbundled
+  modules that shouldn't be cached).
 - **The SW does not touch music requests**: anything not same-origin (the VPS)
   goes straight to the network. Proxying audio through a SW breaks range
   requests / seeking on some browsers, and caching audio is out of scope for now.
@@ -149,16 +163,24 @@ No metadata indexer: filenames and folder structure are trusted as-is.
 
 ## Deployment
 
-- **Front end**: GitHub repo `bifplayer`, Pages serving the repo root at
-  `https://<github-user>.github.io/bifplayer/`. Deploy = push to `main`.
-  The CORS origin is just `https://<github-user>.github.io` (origins have no path).
-- **VPS**: add the `map` and the `location /music/` block to the existing
-  music.example.com config, then `nginx -t && systemctl reload nginx`.
-- **Local testing**: `docker compose -f dev/docker-compose.yml up -d` runs
-  nginx with the *same* `deploy/music-location.conf` snippet: app on
-  `http://localhost:8000`, music on `http://localhost:8080/music/` (key
-  `devkey`), music folder from `MUSIC_DIR` in `dev/.env`. `localhost` is a
-  secure context, so the service worker works.
+- **Front end**: GitHub repo `bifplayer`; `.github/workflows/deploy.yml` runs
+  `npm ci && npm run build` (type check + Vite build) on every push to `main`
+  and deploys `dist/` to `https://iccanobif.github.io/bifplayer/` (Pages
+  source: "GitHub Actions"). Vite uses `base: './'`, so the build works under
+  the `/bifplayer/` path. The CORS origin is just `https://iccanobif.github.io`
+  (origins have no path).
+- **VPS**: nginx: the map file in `conf.d/`, the location snippet included in the
+  music.example.com server block, read access for the worker user via ACLs,
+  then `nginx -t && systemctl reload nginx`. The server-specific setup script
+  (`deploy/*.local.sh`) and the real map file are git-ignored.
+- **Local development**: all in Docker (`dev/docker-compose.yml`), no Node on
+  the host:
+  - `:8000` Vite dev server in a `node:22-alpine` container (live reload; file
+    polling because change events don't cross Windows bind mounts;
+    `node_modules` in a named volume),
+  - `:8080` nginx serving the music with the *same* `deploy/music-location.conf`
+    snippet (key `devkey`, folder from `MUSIC_DIR` in `dev/.env`),
+  - `:8001` nginx serving `dist/` to test the production build / service worker.
 
 ## Milestones
 
@@ -174,13 +196,11 @@ No metadata indexer: filenames and folder structure are trusted as-is.
 - Indexer (e.g. Python + mutagen, cron) → `library.json` with tags, enabling
   tag-based search (replacing the client-side crawl), artist/album views,
   real cover art.
-- Playlists (stored locally, export/import), resume last position.
 - Offline downloads (Cache API).
-- Signed, expiring URLs (`secure_link`).
-- Move to Vite + TypeScript if the app outgrows a handful of files.
+- Keyboard shortcuts for desktop usage.
+- Shuffle playback.
 
 ## Open questions
 
 - Phone platform (iPhone vs Android)? Ogg Vorbis/Opus support on iOS Safari
   depends on version; may need to pre-convert those files.
-- GitHub username (for the Pages URL and the CORS origin).
