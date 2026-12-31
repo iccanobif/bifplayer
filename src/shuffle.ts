@@ -1,8 +1,10 @@
 // Shuffle mode: the Shuffle button turns it on for the visible folder and all
 // its subfolders (the whole library at the top level), or off again.
 // While it's on, the player bar shows "Shuffling through <path>".
+// Toggling never interrupts the current song: the new order (shuffled, or
+// the song's album in order) takes over when it ends.
 
-import { trackKey } from './api';
+import { classify, fetchListing, trackKey } from './api';
 import { currentFolder } from './browse';
 import { els, toast } from './dom';
 import { crawl, isUnder } from './library';
@@ -47,8 +49,17 @@ async function turnOn(): Promise<void> {
       toast('No tracks found here.');
       return;
     }
-    shuffledTracks = shuffled(tracks);
-    playQueue(shuffledTracks, 0, root);
+    const cur = currentTrack();
+    if (cur) {
+      // Don't interrupt the current song: it stays first, the shuffled
+      // tracks follow when it ends (or on "next").
+      const key = trackKey(cur);
+      shuffledTracks = [cur, ...shuffled(tracks.filter((t) => trackKey(t) !== key))];
+      replaceQueue(shuffledTracks, 0, root);
+    } else {
+      shuffledTracks = shuffled(tracks);
+      playQueue(shuffledTracks, 0, root);
+    }
     toast(`Shuffling ${tracks.length} track${tracks.length === 1 ? '' : 's'}`);
   } finally {
     busy = false;
@@ -58,15 +69,30 @@ async function turnOn(): Promise<void> {
 }
 
 /** Keep the current track playing; continue through its folder in order. */
-function turnOff(): void {
+async function turnOff(): Promise<void> {
   const cur = currentTrack();
-  if (!cur) { replaceQueue([], -1); return; }
-  const folder = cur.path.join('/');
-  const album = shuffledTracks
-    .filter((t) => t.path.join('/') === folder)
-    .sort((a, b) => collator.compare(a.name, b.name));
-  const i = album.findIndex((t) => trackKey(t) === trackKey(cur));
-  replaceQueue(album, i);
+  const root = getShuffleRoot();
+  if (!cur || root === null) { replaceQueue([], -1); return; }
+  let album: Track[];
+  if (isUnder(cur.path, root)) {
+    // all of its folder's tracks are in the shuffle
+    const folder = cur.path.join('/');
+    album = shuffledTracks
+      .filter((t) => t.path.join('/') === folder)
+      .sort((a, b) => collator.compare(a.name, b.name));
+  } else {
+    // a song from elsewhere that was playing when shuffle was turned on
+    try {
+      const c = classify(await fetchListing(cur.path));
+      album = c.tracks.map((name) => ({ path: cur.path, name, cover: c.cover }));
+    } catch {
+      album = [cur];
+    }
+  }
+  let i = album.findIndex((t) => trackKey(t) === trackKey(cur));
+  if (i < 0) { album = [cur]; i = 0; }
+  // the user may have started something else meanwhile
+  if (currentTrack() === cur) replaceQueue(album, i);
 }
 
 function render(): void {
@@ -80,7 +106,7 @@ function render(): void {
 export function initShuffle(): void {
   els.shuffle.addEventListener('click', () => {
     if (busy) return;
-    if (getShuffleRoot() !== null) turnOff();
+    if (getShuffleRoot() !== null) void turnOff();
     else void turnOn();
   });
   onQueueChange(render);

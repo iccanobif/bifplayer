@@ -150,9 +150,12 @@ dev/                  docker compose + nginx config for local development
 - **Shuffle mode**: a "🔀 Shuffle" toggle in every folder header (filled =
   on). Turning it on queues every track in the visible folder *and all its
   subfolders* (the whole library at the top level) in random order
-  (Fisher–Yates) and starts playing; the player bar then shows
-  "Shuffling through Music / <path>". Turning it off keeps the current song
-  playing and continues through its album in order. Playing anything else
+  (Fisher–Yates); the player bar then shows "Shuffling through Music /
+  <path>". Toggling never interrupts the current song: turning it on keeps
+  the song playing and the shuffled order follows when it ends (playback
+  starts right away only if nothing was loaded); turning it off continues
+  through the song's album in order (fetching that folder's listing if the
+  song came from outside the shuffled folder). Playing anything else
   (a track, "Play all") also turns it off. One global mode: the button shows
   "on" in every folder; to shuffle another folder, toggle off and on there.
   Tracks come from the search index when it exists (instant), otherwise by

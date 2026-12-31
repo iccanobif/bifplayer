@@ -134,3 +134,50 @@ test('shuffle uses the search index when it exists', async ({ page, request }) =
   expect(await shuffledCount(page)).toBe(expected);
   expect(listings, 'no folder listings fetched: tracks came from the index').toBe(0);
 });
+
+test('turning shuffle on while a song plays keeps that song; the shuffle follows', async ({ page }) => {
+  await page.goto('/#/Test%20Artist/2001%20-%20First%20Album');
+  await page.locator('#list li[data-key]').nth(2).click();
+  const title = page.locator('#np-title');
+  await expect(title).toHaveText(FIRST_ALBUM[2]!);
+  const src = await page.locator('#audio').evaluate((a: HTMLAudioElement) => a.src);
+
+  await page.goto('/#/Test%20Artist');
+  await page.locator('#shuffle').click();
+  await shuffledCount(page);
+  await expectShuffle(page, 'Music / Test Artist');
+  // same song, not restarted, still playing
+  await expect(title).toHaveText(FIRST_ALBUM[2]!);
+  expect(await page.locator('#audio').evaluate((a: HTMLAudioElement) => a.src)).toBe(src);
+  await expect(page.locator('#icon-pause')).toBeVisible();
+
+  // when it ends, the next track comes from the shuffle (not the album order),
+  // and the song that was playing isn't repeated
+  await page.locator('#audio').evaluate((a: HTMLAudioElement) => a.dispatchEvent(new Event('ended')));
+  await expect(title).not.toHaveText(FIRST_ALBUM[2]!);
+  await expect(page.locator('#np-sub')).toContainText('Test Artist');
+});
+
+test('turning shuffle on with nothing playing starts right away', async ({ page }) => {
+  await page.goto('/#/Test%20Artist');
+  await expect(page.locator('#player')).toBeHidden();
+  await page.locator('#shuffle').click();
+  await shuffledCount(page);
+  await expect(page.locator('#player')).toBeVisible();
+  await expect(page.locator('#icon-pause')).toBeVisible();
+});
+
+test('turning shuffle off on a song from outside the shuffled folder continues that song\'s album', async ({ page }) => {
+  // a song from the first album is playing, then the second album is shuffled
+  await page.goto('/#/Test%20Artist/2001%20-%20First%20Album');
+  await page.locator('#list li[data-key]').nth(4).click();
+  await page.goto('/#/Test%20Artist/2002%20-%20Second%20Album');
+  await page.locator('#shuffle').click();
+  await shuffledCount(page);
+  await page.locator('#shuffle').click(); // off, before the song ended
+  await expectShuffle(page, null);
+  const title = page.locator('#np-title');
+  await expect(title).toHaveText(FIRST_ALBUM[4]!);
+  await page.locator('#audio').evaluate((a: HTMLAudioElement) => a.dispatchEvent(new Event('ended')));
+  await expect(title).toHaveText(FIRST_ALBUM[5]!);
+});

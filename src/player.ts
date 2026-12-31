@@ -34,11 +34,15 @@ export function playQueue(tracks: Track[], index: number, shuffle: string[] | nu
   playIndex(index);
 }
 
-/** Replace the queue without interrupting the current track (it must be in `tracks`). */
-export function replaceQueue(tracks: Track[], index: number): void {
+/**
+ * Replace the queue without interrupting the current track, which must be at
+ * `tracks[index]`: it keeps playing, and "next" / the end of the song moves
+ * on through the new queue.
+ */
+export function replaceQueue(tracks: Track[], index: number, shuffle: string[] | null = null): void {
   queue = tracks.slice();
   qIndex = index;
-  shuffleRoot = null;
+  shuffleRoot = shuffle;
   for (const fn of queueListeners) fn();
 }
 
