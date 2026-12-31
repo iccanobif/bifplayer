@@ -1,0 +1,17 @@
+# Copy to the nginx http {} context (e.g. /etc/nginx/conf.d/bifplayer-map.conf)
+# and replace the placeholders. Do NOT commit the real key.
+#
+# Generate a key with e.g.:  openssl rand -base64 32 | tr -d '/+=' | cut -c1-40
+
+# 1 if ?k= matches a valid key. Add a second line to rotate keys without downtime.
+map $arg_k $bifplayer_key_ok {
+    default                     0;
+    "CHANGE-ME-LONG-RANDOM-KEY" 1;
+}
+
+# Origins allowed to read listings (the app's own origin; no path).
+map $http_origin $bifplayer_cors_origin {
+    default                            "";
+    "https://GITHUB-USER.github.io"    $http_origin;
+    "http://localhost:8000"            $http_origin;   # local development
+}
