@@ -113,6 +113,14 @@ dev/                  docker compose + nginx config for local testing
   folder, artist = grandparent folder.
 - **Cover art**: `cover` / `folder` / `front` / `album` image in the folder
   (case-insensitive), else the first image found.
+- **Search**: a search box over the whole library. With no server-side index,
+  the first search crawls every folder through the JSON listings (6 requests
+  in parallel) and stores the result (folder paths + tracks) in
+  `localStorage`; later searches are instant and work on that copy. A
+  "refresh" link rebuilds it after adding music. Matching: every word must
+  appear in the track's path (folders + filename), case- and
+  accent-insensitive. Tapping a track plays the result list as the queue;
+  tapping a folder opens it.
 - **Unplayable files** (format not supported by the browser): toast, then skip
   to the next track.
 
@@ -164,7 +172,8 @@ No metadata indexer: filenames and folder structure are trusted as-is.
 ## Later / ideas
 
 - Indexer (e.g. Python + mutagen, cron) → `library.json` with tags, enabling
-  search, artist/album views, real cover art.
+  tag-based search (replacing the client-side crawl), artist/album views,
+  real cover art.
 - Playlists (stored locally, export/import), resume last position.
 - Offline downloads (Cache API).
 - Signed, expiring URLs (`secure_link`).

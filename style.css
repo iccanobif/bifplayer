@@ -34,6 +34,35 @@ button { font: inherit; color: inherit; }
   padding: calc(env(safe-area-inset-top) + 8px) 12px 8px;
   background: var(--bg);
   border-bottom: 1px solid var(--bg3);
+  flex-wrap: wrap;
+}
+
+.searchrow { position: relative; flex: 1 0 100%; }
+#search {
+  width: 100%;
+  padding: 9px 36px 9px 12px;
+  border: 1px solid var(--bg3);
+  border-radius: 999px;
+  background: var(--bg2);
+  color: var(--fg);
+  font: inherit;
+  -webkit-appearance: none;
+  appearance: none;
+}
+#search::-webkit-search-cancel-button { display: none; }
+#search:focus { outline: none; border-color: var(--accent); }
+.clear-btn {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
 }
 
 .crumbs {
@@ -130,6 +159,16 @@ main { padding-bottom: calc(140px + env(safe-area-inset-bottom)); }
 .list .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .list .ext { flex: none; font-size: 0.75rem; color: var(--muted); text-transform: uppercase; }
 .list li.playing .name, .list li.playing .ico { color: var(--accent); }
+.list .sub { font-size: 0.8rem; color: var(--muted); overflow-wrap: anywhere; }
+.list li.search-meta {
+  min-height: 0;
+  padding: 12px 16px 4px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  cursor: default;
+}
+.list li.search-meta:active { background: none; }
+.search-meta a { color: var(--accent); }
 
 /* ---- player ---- */
 .player {

@@ -27,6 +27,7 @@ const els = {
   settings: $('settings'), settingsForm: $('settings-form'), setBase: $('set-base'),
   setKey: $('set-key'), settingsError: $('settings-error'), settingsCancel: $('settings-cancel'),
   settingsBtn: $('settings-btn'), toast: $('toast'),
+  search: $('search'), searchClear: $('search-clear'),
 };
 
 // ---------- settings ----------
@@ -120,7 +121,7 @@ function hashFor(path) {
   return '#/' + path.map(encodeURIComponent).join('/');
 }
 
-let view = { path: [], tracks: [], cover: null };
+let view = { path: [], tracks: [] };
 let loadSeq = 0;
 
 function setStatus(msg, isError = false) {
@@ -154,6 +155,62 @@ function pickCover(images) {
   return named || images[0];
 }
 
+// Split a JSON listing into sorted folders, tracks and the cover image name.
+function classify(entries) {
+  const dirs = [];
+  const tracks = [];
+  const images = [];
+  let other = 0;
+  for (const e of entries) {
+    if (e.type === 'directory') { dirs.push(e.name); continue; }
+    const [, ext] = splitExt(e.name);
+    if (AUDIO_EXT.includes(ext)) tracks.push(e.name);
+    else if (IMAGE_EXT.includes(ext)) images.push(e.name);
+    else other++;
+  }
+  dirs.sort(collator.compare);
+  tracks.sort(collator.compare);
+  return { dirs, tracks, cover: pickCover(images), other };
+}
+
+// A track is { path: [folders], name, cover: image file name in the same folder | null }
+const trackKey = (t) => [...t.path, t.name].join('/');
+const coverUrl = (t) => (t.cover ? urlFor(t.path, t.cover) : null);
+
+function dirLi(path, label = path[path.length - 1], sub = '') {
+  const li = document.createElement('li');
+  li.innerHTML = '<span class="ico">📁</span><span class="name"></span>';
+  const name = li.querySelector('.name');
+  name.textContent = label;
+  if (sub) name.append(subLine(sub));
+  li.addEventListener('click', () => {
+    if (location.hash === hashFor(path)) clearSearch(); // same folder: no hashchange
+    else location.hash = hashFor(path);
+  });
+  return li;
+}
+
+function trackLi(t, onClick, sub = '') {
+  const { num, title } = parseTrackName(t.name);
+  const li = document.createElement('li');
+  li.dataset.key = trackKey(t);
+  li.innerHTML = '<span class="ico"></span><span class="name"></span><span class="ext"></span>';
+  li.querySelector('.ico').textContent = (!sub && num) || '♪';
+  const name = li.querySelector('.name');
+  name.textContent = title;
+  if (sub) name.append(subLine(sub));
+  li.querySelector('.ext').textContent = splitExt(t.name)[1];
+  li.addEventListener('click', onClick);
+  return li;
+}
+
+function subLine(text) {
+  const d = document.createElement('div');
+  d.className = 'sub';
+  d.textContent = text;
+  return d;
+}
+
 async function loadFolder(path) {
   const seq = ++loadSeq;
   renderCrumbs(path);
@@ -178,34 +235,17 @@ async function loadFolder(path) {
   }
   if (seq !== loadSeq) return;
 
-  const dirs = [];
-  const tracks = [];
-  const images = [];
-  let other = 0;
-  for (const e of entries) {
-    if (e.type === 'directory') { dirs.push(e.name); continue; }
-    const [, ext] = splitExt(e.name);
-    if (AUDIO_EXT.includes(ext)) tracks.push(e.name);
-    else if (IMAGE_EXT.includes(ext)) images.push(e.name);
-    else other++;
-  }
-  dirs.sort(collator.compare);
-  tracks.sort(collator.compare);
-
-  const coverName = pickCover(images);
-  view = {
-    path,
-    tracks: tracks.map((name) => ({ path, name })),
-    cover: coverName ? urlFor(path, coverName) : null,
-  };
+  const { dirs, tracks, cover, other } = classify(entries);
+  view = { path, tracks: tracks.map((name) => ({ path, name, cover })) };
+  const folderCover = cover ? urlFor(path, cover) : null;
 
   // header
   const showHead = path.length > 0 || tracks.length > 0;
   els.folderHead.hidden = !showHead;
   if (showHead) {
     els.folderTitle.textContent = path.length ? path[path.length - 1] : 'Music';
-    els.folderCover.hidden = !view.cover;
-    if (view.cover) els.folderCover.src = view.cover;
+    els.folderCover.hidden = !folderCover;
+    if (folderCover) els.folderCover.src = folderCover;
     const bits = [];
     if (dirs.length) bits.push(`${dirs.length} folder${dirs.length > 1 ? 's' : ''}`);
     if (tracks.length) bits.push(`${tracks.length} track${tracks.length > 1 ? 's' : ''}`);
@@ -216,24 +256,8 @@ async function loadFolder(path) {
 
   // list
   const frag = document.createDocumentFragment();
-  for (const name of dirs) {
-    const li = document.createElement('li');
-    li.innerHTML = '<span class="ico">📁</span><span class="name"></span>';
-    li.querySelector('.name').textContent = name;
-    li.addEventListener('click', () => { location.hash = hashFor([...path, name]); });
-    frag.append(li);
-  }
-  view.tracks.forEach((t, i) => {
-    const { num, title } = parseTrackName(t.name);
-    const li = document.createElement('li');
-    li.dataset.name = t.name;
-    li.innerHTML = '<span class="ico"></span><span class="name"></span><span class="ext"></span>';
-    li.querySelector('.ico').textContent = num || '♪';
-    li.querySelector('.name').textContent = title;
-    li.querySelector('.ext').textContent = splitExt(t.name)[1];
-    li.addEventListener('click', () => playQueue(view.tracks, i, view.cover));
-    frag.append(li);
-  });
+  for (const name of dirs) frag.append(dirLi([...path, name]));
+  view.tracks.forEach((t, i) => frag.append(trackLi(t, () => playQueue(view.tracks, i))));
   els.list.append(frag);
   setStatus(dirs.length || tracks.length ? '' : 'This folder is empty.');
   markPlaying();
@@ -242,23 +266,174 @@ async function loadFolder(path) {
 
 function markPlaying() {
   const cur = queue[qIndex];
-  for (const li of els.list.querySelectorAll('li[data-name]')) {
-    const on = !!cur && cur.name === li.dataset.name &&
-      cur.path.join('/') === view.path.join('/');
-    li.classList.toggle('playing', on);
+  const key = cur ? trackKey(cur) : null;
+  for (const li of els.list.querySelectorAll('li[data-key]')) {
+    li.classList.toggle('playing', li.dataset.key === key);
   }
+}
+
+// ---------- search ----------
+// No server-side index: crawl all folders via the JSON listings once, keep the
+// result in localStorage, and filter it locally.
+
+const INDEX_KEY = 'bifplayer.index';
+const CRAWL_CONCURRENCY = 6;
+const MAX_RESULTS = 300;
+
+let index = null;        // { base, builtAt, dirs: [path...], tracks: [track...] }
+let indexing = null;     // Promise while a crawl is running
+
+function loadIndex() {
+  try {
+    const i = JSON.parse(localStorage.getItem(INDEX_KEY));
+    if (i && i.base === settings.base) return i;
+  } catch { /* ignore */ }
+  return null;
+}
+
+async function buildIndex(onProgress) {
+  const dirs = [];
+  const tracks = [];
+  const pending = [[]];
+  let active = 0;
+  let failed = 0;
+  let done = 0;
+
+  await new Promise((resolve) => {
+    const pump = () => {
+      if (!pending.length && !active) { resolve(); return; }
+      while (active < CRAWL_CONCURRENCY && pending.length) {
+        const path = pending.shift();
+        active++;
+        fetchListing(path).then((entries) => {
+          const c = classify(entries);
+          for (const name of c.dirs) {
+            const p = [...path, name];
+            dirs.push(p);
+            pending.push(p);
+          }
+          for (const name of c.tracks) tracks.push({ path, name, cover: c.cover });
+        }, () => { failed++; }).finally(() => {
+          active--;
+          done++;
+          onProgress(done, tracks.length);
+          pump();
+        });
+      }
+    };
+    pump();
+  });
+
+  const idx = { base: settings.base, builtAt: Date.now(), dirs, tracks, failed };
+  try {
+    localStorage.setItem(INDEX_KEY, JSON.stringify(idx));
+  } catch {
+    console.warn('Search index too big for localStorage; it will be rebuilt next time.');
+  }
+  return idx;
+}
+
+function ensureIndex(force = false) {
+  if (!force && index) return Promise.resolve(index);
+  if (!indexing) {
+    indexing = buildIndex((folders, tracks) => {
+      if (isSearching()) setStatus(`Indexing library… ${folders} folders, ${tracks} tracks`);
+    }).then((i) => { index = i; return i; }).finally(() => { indexing = null; });
+  }
+  return indexing;
+}
+
+const norm = (s) => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const isSearching = () => els.search.value.trim() !== '';
+
+function ago(ms) {
+  const m = Math.round((Date.now() - ms) / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  return h < 48 ? `${h} h ago` : `${Math.round(h / 24)} days ago`;
+}
+
+let searchSeq = 0;
+
+async function runSearch() {
+  const q = els.search.value.trim();
+  els.searchClear.hidden = !q;
+  if (!q) { loadFolder(pathFromHash()); return; }
+
+  const seq = ++searchSeq;
+  ++loadSeq; // cancel any folder load in flight
+  els.folderHead.hidden = true;
+  els.list.replaceChildren();
+  if (!index) setStatus('Indexing library…');
+
+  const idx = await ensureIndex();
+  if (seq !== searchSeq || !isSearching()) return;
+
+  const words = norm(q).split(/\s+/).filter(Boolean);
+  const matches = (str) => { const n = norm(str); return words.every((w) => n.includes(w)); };
+
+  const dirHits = idx.dirs.filter((p) => matches(p.join(' / ')));
+  const trackHits = idx.tracks.filter((t) => matches([...t.path, t.name].join(' / ')));
+
+  const frag = document.createDocumentFragment();
+  const head = document.createElement('li');
+  head.className = 'search-meta';
+  head.textContent = `${dirHits.length} folders, ${trackHits.length} tracks · ` +
+    `index of ${idx.tracks.length} tracks, built ${ago(idx.builtAt)} · `;
+  const refresh = document.createElement('a');
+  refresh.href = '#';
+  refresh.textContent = 'refresh';
+  refresh.addEventListener('click', async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    index = null;
+    localStorage.removeItem(INDEX_KEY);
+    runSearch();
+  });
+  head.append(refresh);
+  frag.append(head);
+
+  for (const p of dirHits.slice(0, MAX_RESULTS)) {
+    frag.append(dirLi(p, p[p.length - 1], p.slice(0, -1).join(' / ')));
+  }
+  const shown = trackHits.slice(0, MAX_RESULTS);
+  shown.forEach((t, i) => {
+    frag.append(trackLi(t, () => playQueue(shown, i), t.path.join(' / ') || 'Music'));
+  });
+  els.list.append(frag);
+  const truncated = dirHits.length > MAX_RESULTS || trackHits.length > MAX_RESULTS;
+  setStatus(!dirHits.length && !trackHits.length ? 'No matches.'
+    : truncated ? `Showing the first ${MAX_RESULTS} of each; refine the search.` : '');
+  markPlaying();
+  window.scrollTo(0, 0);
+}
+
+let searchTimer;
+els.search.addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(runSearch, 200);
+});
+els.search.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { clearTimeout(searchTimer); runSearch(); els.search.blur(); }
+  if (e.key === 'Escape') clearSearch();
+});
+els.searchClear.addEventListener('click', clearSearch);
+
+function clearSearch() {
+  if (!isSearching()) return;
+  els.search.value = '';
+  runSearch();
 }
 
 // ---------- playback ----------
 
 let queue = [];
 let qIndex = -1;
-let queueCover = null;
 
-function playQueue(tracks, index, cover) {
+function playQueue(tracks, i) {
   queue = tracks.slice();
-  queueCover = cover;
-  playIndex(index);
+  playIndex(i);
 }
 
 function trackMeta(t) {
@@ -283,7 +458,8 @@ function playIndex(i) {
   els.player.hidden = false;
   els.npTitle.textContent = meta.title;
   els.npSub.textContent = [meta.artist, meta.album].filter(Boolean).join(' — ');
-  if (queueCover) els.npCover.src = queueCover;
+  const cover = coverUrl(t);
+  if (cover) els.npCover.src = cover;
   else els.npCover.removeAttribute('src');
   els.seek.value = 0;
   els.seek.max = 0;
@@ -295,7 +471,7 @@ function playIndex(i) {
       title: meta.title,
       artist: meta.artist,
       album: meta.album,
-      artwork: queueCover ? [{ src: queueCover }] : [],
+      artwork: cover ? [{ src: cover }] : [],
     });
   }
   markPlaying();
@@ -362,7 +538,7 @@ audio.addEventListener('error', () => {
 els.playBtn.addEventListener('click', togglePlay);
 els.nextBtn.addEventListener('click', next);
 els.prevBtn.addEventListener('click', prev);
-els.playAll.addEventListener('click', () => playQueue(view.tracks, 0, view.cover));
+els.playAll.addEventListener('click', () => playQueue(view.tracks, 0));
 
 els.seek.addEventListener('input', () => {
   seeking = true;
@@ -413,15 +589,21 @@ els.settingsForm.addEventListener('submit', async (e) => {
   }
   settings = candidate;
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  index = loadIndex();
   els.settings.close();
   loadFolder(pathFromHash());
 });
 
 // ---------- boot ----------
 
-window.addEventListener('hashchange', () => { if (settings) loadFolder(pathFromHash()); });
+window.addEventListener('hashchange', () => {
+  if (!settings) return;
+  els.search.value = '';
+  els.searchClear.hidden = true;
+  loadFolder(pathFromHash());
+});
 
-if (settings) loadFolder(pathFromHash());
+if (settings) { index = loadIndex(); loadFolder(pathFromHash()); }
 else { renderCrumbs([]); openSettings(); }
 
 if ('serviceWorker' in navigator) {
